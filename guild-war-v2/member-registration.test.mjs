@@ -145,3 +145,14 @@ test('catalog exposes the new fan and drum and saves both paired and mixed custo
   assert.ok(builds.some(build=>build.id==='l1'&&build.main_weapon_name==='Sword'&&build.sub_weapon_name==='Spear'));
  }finally{f.sql.close();}
 });
+
+test('catalog exposes both new spears and saves paired and mixed loadouts',async()=>{
+ const f=fixture();try{
+  f.sql.exec(readFileSync(new URL('011_weapon_catalog.sql',import.meta.url),'utf8'));
+  const profile=await (await f.post('lookup',{playerId:'p1'})).json();
+  assert.deepEqual(profile.weapons.filter(weapon=>['W023','W024'].includes(weapon.id)).map(weapon=>[weapon.id,weapon.name]).sort(),[['W023','Trialedge Spear'],['W024','Peakwane Spear']]);
+  assert.equal((await f.post('loadout',{playerId:'p1',role:'DPS',mainWeapon:'W023',subWeapon:'W024'})).status,201);
+  assert.equal((await f.post('loadout',{playerId:'p1',role:'DPS',mainWeapon:'w1',subWeapon:'W023'})).status,201);
+  assert.equal((await f.post('loadout',{playerId:'p1',role:'DPS',mainWeapon:'W024',subWeapon:'w1'})).status,201);
+ }finally{f.sql.close();}
+});
