@@ -1,3 +1,54 @@
 .legacy-register{max-width:720px;margin:32px auto 64px;color:#e8ebf0;font:14px/1.55 system-ui,sans-serif}.legacy-register header{margin:0 4px 22px}.registration-back-link{display:inline-block;margin-bottom:18px;color:#aab2bf;font-size:12px;text-decoration:none}.registration-back-link:hover{color:#e4c78d}.legacy-register h1{font:750 26px/1.2 system-ui;margin:6px 0}.legacy-register header p{color:#aab2bf;margin:6px 0}.registration-body{border:0;padding:0;margin:0;min-width:0;display:block}.legacy-register>.registration-body{padding-bottom:92px}.registration-panel{background:linear-gradient(135deg,rgba(22,24,29,.97),rgba(14,17,23,.97));border:1px solid #2b303a;border-radius:16px;padding:18px;margin-bottom:14px}.legacy-register h2{font:750 15px/1.4 system-ui;margin:0 0 14px}.legacy-register h3{font:650 14px/1.4 system-ui;margin:18px 0 8px}.legacy-register input:not([type=checkbox]),.legacy-register select,.legacy-register textarea{box-sizing:border-box;width:100%;background:#1e232c;border:1px solid #303742;border-radius:10px;color:#e8ebf0;font:inherit;padding:10px 12px;min-height:42px;margin:5px 0}.legacy-register input[type=checkbox]{appearance:auto;accent-color:#c9a45d;width:18px;height:18px;flex:0 0 18px;margin:2px 0}.legacy-register textarea{min-height:80px;resize:vertical}.legacy-register label{display:block;color:#acb4c1}.legacy-register button{background:#202630;border:1px solid #343b46;border-radius:12px;color:#f1f2f7;padding:12px 15px;font:700 15px system-ui;cursor:pointer}.legacy-register button:hover{border-color:#c9a45d}.legacy-register button:disabled{opacity:.5;cursor:wait}.legacy-register hr{border:0;border-top:1px solid #303641;margin:16px 0}.legacy-register .registration-round{display:flex;align-items:flex-start;gap:14px;padding:15px 12px;min-height:64px;border-top:1px solid #303641;box-sizing:border-box;cursor:pointer}.registration-round small{border:1px solid #343b46;border-radius:999px;padding:2px 7px;font-size:10px;margin-left:7px}.registration-round em{display:block;font-size:11px;color:#8993a3}.legacy-register .registration-build{display:flex;gap:12px;padding:10px 0}.registration-hint{font-size:12px;color:#aab2bf;margin:10px 0}.registration-inline{margin-top:14px;padding-top:12px;border-top:1px solid #303641;display:grid;gap:8px}.legacy-register .regular-button{margin-top:14px}.legacy-register .regular-button.selected{background:#c9a45d;color:#17181b;border-color:#e4c78d}.legacy-register .registration-save{width:100%;min-height:48px;background:#c9a45d;color:#17181b;border-color:#e4c78d}.legacy-register :focus-visible{outline:2px solid #e4c78d;outline-offset:3px}.legacy-register .registration-actions{position:fixed;left:50%;bottom:14px;z-index:200;width:min(720px,calc(100vw - 32px));box-sizing:border-box;display:flex;gap:10px;padding:10px;border:1px solid #4c5664;border-radius:16px;background:rgba(17,21,27,.94);box-shadow:0 12px 35px rgba(0,0,0,.5);backdrop-filter:blur(12px);transform:translateX(-50%)}.legacy-register .registration-actions .registration-save{flex:1}.legacy-register .registration-unavailable{flex:0 1 210px;background:#3a2028;border-color:#78404c;color:#ffdbe0}.legacy-register .registration-unavailable:hover{border-color:#ef7887}@media(max-width:760px){.legacy-register{margin:20px 0 40px}.registration-panel{padding:15px}.legacy-register h1{font-size:24px}.legacy-register>.registration-body{padding-bottom:112px}.legacy-register .registration-actions{bottom:calc(8px + env(safe-area-inset-bottom));width:calc(100vw - 16px);padding:8px;border-radius:14px;gap:8px}.legacy-register .registration-actions button{min-height:46px;padding:10px 8px;font-size:13px}.legacy-register .registration-unavailable{flex:0 1 150px}}
 .legacy-register .registration-build-row{display:flex;align-items:center;gap:10px}.legacy-register .registration-build-row .registration-build{flex:1}.legacy-register .registration-delete-loadout{flex:0 0 auto;background:#3a2028;border-color:#78404c;color:#ffdbe0;padding:8px 11px;font-size:13px}.legacy-register .registration-delete-loadout:hover{border-color:#ef7887}
 .legacy-register .registration-actions{display:flex;gap:10px}.legacy-register .registration-actions .registration-save{flex:1}.legacy-register .registration-unavailable{flex:0 0 auto;background:#3a2028;border-color:#78404c;color:#ffdbe0}.legacy-register .registration-unavailable:hover{border-color:#ef7887}@media(max-width:520px){.legacy-register .registration-actions{flex-direction:column}.legacy-register .registration-unavailable{width:100%}}
+
+.legacy-register .quest-help { float:right; padding:8px 12px; color:#f4d399; font-size:13px }
+.legacy-register h1 { clear:both }
+.quest-progress, .quest-offer, .quest-guide, .quest-receipt {
+  box-sizing:border-box; padding:16px; border:1px solid #806740; border-radius:16px;
+  background:linear-gradient(125deg,#24211d,#101318 75%); color:#f4dfba;
+  margin-bottom:16px; overflow-wrap:anywhere;
+}
+.quest-progress summary { cursor:pointer; font-weight:700 }
+.quest-progress progress { display:block; width:100%; height:8px; margin:10px 0; accent-color:#dfb867 }
+.quest-progress div,.quest-offer,.quest-guide footer { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.legacy-register .quest-progress button,.legacy-register .quest-guide button,.legacy-register .quest-offer button {
+  padding:9px 12px; font-size:13px; min-height:40px;
+}
+.quest-progress button[data-done=true] { color:#9be2ba }
+.quest-offer strong,.quest-guide footer button:first-child { margin-right:auto }
+.quest-hint { color:#f2cf8c; border-left:2px solid #c99f57; padding-left:12px }
+.legacy-register [data-guide] { scroll-margin-top:88px }
+.legacy-register[data-step]>.registration-body { padding-bottom:calc(55dvh + 90px) }
+.legacy-register[data-step] .registration-actions { position:static; transform:none; width:100%; z-index:auto }
+.legacy-register[data-step="0"] [data-guide="0"],
+.legacy-register[data-step="1"] [data-guide="1"],
+.legacy-register[data-step="2"] [data-guide="2"],
+.legacy-register[data-step="3"] [data-guide="3"],
+.legacy-register[data-step="4"] [data-guide="4"],
+.legacy-register[data-step="5"] [data-guide="5"],
+.legacy-register[data-step="6"] [data-guide="6"] {
+  position:relative; z-index:201; outline:2px solid #e5bd71; outline-offset:4px;
+  box-shadow:0 0 22px #d9a14799,0 0 0 200vmax #000a;
+}
+.quest-guide {
+  position:fixed; z-index:202; bottom:calc(10px + env(safe-area-inset-bottom)); left:50%;
+  transform:translateX(-50%); width:min(688px,calc(100vw - 24px)); margin:0;
+  max-height:42dvh; overflow:auto; box-shadow:0 6px 36px #000b;
+}
+.quest-guide p { margin:4px 0 12px; color:#faf6ee }
+.legacy-register .quest-guide .quest-next,
+.legacy-register .quest-receipt button,.legacy-register .quest-offer button:first-of-type {
+  background:#e2be78; color:#211a10;
+}
+.quest-receipt { margin:auto; width:min(420px,92vw); padding:24px; max-height:85dvh; overflow:auto }
+.quest-receipt::backdrop { background:#06080cd9 }
+.legacy-register .quest-receipt h2 { font-size:21px }
+.quest-receipt span { display:inline-block; padding-right:10px; color:#a6e2bf }
+.quest-receipt button { width:100% }
+@media (max-width:520px) {
+  .legacy-register .quest-help { float:none; display:block; margin:0 0 10px auto }
+  .quest-guide,.quest-progress { padding:12px }
+  .legacy-register>.registration-body { padding-bottom:calc(148px + env(safe-area-inset-bottom)) }
+  .legacy-register .quest-guide button { padding:8px }
+}
