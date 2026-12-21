@@ -9,9 +9,27 @@
   background:linear-gradient(125deg,#24211d,#101318 75%); color:#f4dfba;
   margin-bottom:16px; overflow-wrap:anywhere;
 }
+.legacy-register { --tracker-top:88px; --tracker-space:140px }
+.quest-progress {
+  position:sticky;
+  top:var(--tracker-top);
+  z-index:70;
+  box-shadow:0 8px 22px #0005;
+}
+.quest-progress:not([open]) ~ .registration-body { --tracker-space:64px }
+.quest-progress ~ .registration-body :is([data-guide],input,select,textarea,button) {
+  scroll-margin-top:calc(var(--tracker-top) + var(--tracker-space));
+}
 .quest-progress summary { cursor:pointer; font-weight:700 }
 .quest-progress progress { display:block; width:100%; height:8px; margin:10px 0; accent-color:#dfb867 }
-.quest-progress div,.quest-offer,.quest-guide footer { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.quest-offer,.quest-guide footer { display:flex; align-items:center; flex-wrap:wrap; gap:6px }
+.quest-progress div { display:flex; gap:6px; overflow-x:auto; scrollbar-width:thin }
+.quest-progress button { flex:none; white-space:nowrap }
+@media (max-width:680px) {
+  .legacy-register { --tracker-top:72px; --tracker-space:124px }
+  .legacy-register .quest-progress { padding:9px 12px }
+  .quest-progress progress { margin:6px 0 }
+}
 .legacy-register .quest-progress button,.legacy-register .quest-guide button,.legacy-register .quest-offer button {
   padding:9px 12px; font-size:13px; min-height:40px;
 }
