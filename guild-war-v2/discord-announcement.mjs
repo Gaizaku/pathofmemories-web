@@ -144,22 +144,46 @@ export function isValidAnnouncementEventIds(eventIds) {
     && announcementCustomId(eventIds, 0).length <= 100;
 }
 
+async function sendBotMessage(env, payload) {
+  if (!env.DISCORD_BOT_TOKEN || !/^\d{15,25}$/.test(env.DISCORD_CHANNEL_ID || "")) return "failed";
+  try {
+    const response = await fetch("https://discord.com/api/v10/channels/" + env.DISCORD_CHANNEL_ID + "/messages", {
+      method: "POST",
+      headers: {"Authorization": "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json"},
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) return "failed";
+    const message = await response.json();
+    return {status: "sent", messageId: message?.id || ""};
+  } catch {
+    return "failed";
+  }
+}
+
+export async function sendRegistrationReminder(env, scheduledTime) {
+  const registrationUrl = new URL("/games/where-winds-meet/guild-war/register/", env.PUBLIC_ORIGIN);
+  const result = await sendBotMessage(env, {
+    content: [
+      "⚔️ **PathOfMemories • ลงทะเบียน Guild War เสาร์–อาทิตย์นี้**",
+      "ใครพร้อมลงวอร์ เลือกรอบที่มาได้ เลือกชุดอาวุธและ Role แล้วกด **บันทึกการลงทะเบียน** ได้เลย!",
+      "",
+      "⭐ **ขาประจำ** ถ้ามาครบทุกรอบตามที่ตั้งไว้ ระบบลงให้แล้ว",
+      "ถ้ารอบไหนไม่ว่าง ให้ติ๊กออกในโหมดปกติแล้วกดบันทึก สัปดาห์หน้ารอบเดิมจะกลับมาเอง",
+    ].join("\n"),
+    components: [{type: 1, components: [
+      {type: 2, style: 5, label: "ลงทะเบียน Guild War", url: registrationUrl.href},
+    ]}],
+    allowed_mentions: {parse: []},
+    nonce: "war-" + new Date(scheduledTime).toISOString().slice(0, 10),
+    enforce_nonce: true,
+  });
+  if (!result.messageId) throw new Error("Guild War registration reminder delivery failed");
+}
+
 export async function sendDiscordRoundBundle(env, rounds, origin) {
   const payload = buildAnnouncementPayload(rounds, 0);
   if (env.DISCORD_BOT_TOKEN || env.DISCORD_CHANNEL_ID) {
-    if (!env.DISCORD_BOT_TOKEN || !/^\d{15,25}$/.test(env.DISCORD_CHANNEL_ID || "")) return "failed";
-    try {
-      const response = await fetch("https://discord.com/api/v10/channels/" + env.DISCORD_CHANNEL_ID + "/messages", {
-        method: "POST",
-        headers: {"Authorization": "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json"},
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) return "failed";
-      const message = await response.json();
-      return {status: "sent", messageId: message?.id || ""};
-    } catch {
-      return "failed";
-    }
+    return sendBotMessage(env, payload);
   }
   if (!env.DISCORD_WEBHOOK_URL) return "unconfigured";
   let webhook;

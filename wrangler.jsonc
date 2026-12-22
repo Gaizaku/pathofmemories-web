@@ -3,6 +3,8 @@
   "name": "pathofmemories-web",
   "compatibility_date": "2026-09-01",
   "main": "worker/index.ts",
+  // Friday 11:00 UTC is 18:00 in Bangkok.
+  "triggers": { "crons": ["0 11 * * FRI"] },
   "assets": {
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*", "/discord-v6"]
