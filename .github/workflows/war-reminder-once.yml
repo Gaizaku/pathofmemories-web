@@ -1,0 +1,26 @@
+name: Send one Guild War registration reminder
+on:
+  push:
+    branches: [test/war-reminder-cd99335]
+    paths: [.github/workflows/war-reminder-once.yml]
+permissions:
+  contents: read
+jobs:
+  send:
+    if: github.run_attempt == 1 && github.event.before == 'cd99335b5a522cdcc83d98f9c83fd597d1236c99'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Send registration reminder once
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ secrets.DISCORD_CHANNEL_ID }}
+          PUBLIC_ORIGIN: https://pathofmemories.com
+        run: |
+          node --input-type=module <<'NODE'
+          import {sendRegistrationReminder} from './guild-war-v2/discord-announcement.mjs';
+          await sendRegistrationReminder(process.env, Date.now());
+          console.log('Discord confirmed message creation.');
+          NODE
