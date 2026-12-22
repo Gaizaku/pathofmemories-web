@@ -1,3 +1,4 @@
+import {sendRegistrationReminder} from "../guild-war-v2/discord-announcement.mjs";
 import {discordInteractionApi} from "../guild-war-v2/discord-interactions.mjs";
 import {teamPublicationApi} from "../guild-war-v2/team-publication-api.mjs";
 import {teamDraftApi} from "../guild-war-v2/team-draft-api.mjs";
@@ -21,6 +22,12 @@ export interface Env {
 }
 
 export default {
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (controller.cron === "0 11 * * FRI") {
+      await sendRegistrationReminder(env, controller.scheduledTime);
+    }
+  },
+
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
