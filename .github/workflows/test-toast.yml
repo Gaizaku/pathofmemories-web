@@ -1,0 +1,65 @@
+name: Check organizer toasts
+on:
+  push:
+    branches: [test/organizer-toast-stack]
+    paths: [.github/workflows/test-toast.yml]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm ci
+          pip install playwright
+          cat <<'EOF' | node_modules/.bin/esbuild --bundle --loader=tsx --jsx=automatic --outfile=/tmp/toasts.js --define:process.env.NODE_ENV='"production"' --external:*.woff2 --external:*.webp --external:*.png --external:*.jpg
+          import {createRoot} from 'react-dom/client'
+          import {GuildWarOverlayProvider,useGuildWarOverlay} from './src/GuildWarOverlay'
+          import './src/styles.css'
+          function Test(){
+          const {toast,confirm}=useGuildWarOverlay()
+          return <><button id="add" onClick={()=>toast("บันทึกทีมออนไลน์แล้ว · ยังไม่ประกาศ","success")}>add</button><button id="confirm" onClick={()=>confirm({title:"confirm"})}>confirm</button></>
+          }
+          createRoot(document.getElementById("root")).render(<GuildWarOverlayProvider><Test/></GuildWarOverlayProvider>)
+          EOF
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+           p=b.new_page()
+           p.on('pageerror',lambda e:print('ERROR',e))
+           p.set_content('<div id="root"></div>')
+           p.add_style_tag(path='/tmp/toasts.css')
+           p.add_script_tag(path='/tmp/toasts.js')
+           p.locator('#add').click()
+           p.wait_for_timeout(600)
+           p.locator('#add').click()
+           cards=p.locator('.gw-toast-stack .gw-notice')
+           assert cards.count()==2
+           first,old=cards.nth(0).bounding_box(),cards.nth(1).bounding_box()
+           print(first,old)
+           assert first['y']>old['y'] and first['x']+first['width']>1240
+           cards.nth(0).hover()
+           p.wait_for_timeout(3200)
+           assert cards.count()==1
+           p.mouse.move(5,5)
+           p.wait_for_timeout(3100)
+           assert cards.count()==0
+           p.set_viewport_size({'width':360,'height':640})
+           p.locator('#add').click()
+           box=cards.first.bounding_box()
+           print(box)
+           assert box['x']>=0 and box['width']+box['x']<=360
+           cards.locator('button').click()
+           assert cards.count()==0
+           p.locator('#confirm').click()
+           assert p.get_by_role('dialog').is_visible()
+           print('PASS')
+           b.close()
+          PY
