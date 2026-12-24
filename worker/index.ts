@@ -1,3 +1,4 @@
+import { runMonitor } from "../redeem/monitor.mjs";
 import {sendRegistrationReminder} from "../guild-war-v2/discord-announcement.mjs";
 import {discordInteractionApi} from "../guild-war-v2/discord-interactions.mjs";
 import {teamPublicationApi} from "../guild-war-v2/team-publication-api.mjs";
@@ -11,6 +12,10 @@ import { playerManagementApi } from "../guild-war-v2/player-management-api.mjs";
 import {teamCollaborationApi} from "../guild-war-v2/team-collaboration-api.mjs";
 import {warScheduleApi} from "../guild-war-v2/war-schedule-api.mjs";
 export interface Env {
+  REDEEM_MODE?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_SECRET_KEY?: string;
+  YOUTUBE_API_KEY?: string;
   GUILD_WAR_DB: D1Database;
   DISCORD_CLIENT_ID: string;
   DISCORD_CLIENT_SECRET: string;
@@ -23,6 +28,10 @@ export interface Env {
 
 export default {
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (controller.cron === "7,37 * * * *" && env.REDEEM_MODE === "shadow") {
+      await runMonitor(env);
+      return;
+    }
     if (controller.cron === "0 11 * * FRI") {
       await sendRegistrationReminder(env, controller.scheduledTime);
     }
