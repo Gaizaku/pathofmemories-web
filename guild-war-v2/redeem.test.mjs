@@ -107,3 +107,14 @@ test("dedicated cron ignores other schedules and only contacts yar.gg", async t 
   assert.equal(get("select count(*) n from pom_evidence").n, 1);
   assert.equal(worker.fetch, undefined);
 });
+
+test("manual redirects and provider challenges fail without importing HTML", async t => {
+  const {db, get} = fixture(t);
+  const env = { REDEEM_DB: db, REDEEM_MODE: "shadow" };
+  await assert.rejects(runMonitor(env, async (_, options) => {
+    assert.equal(options.redirect, "manual");
+    return new Response("Verify", { status: 403, headers: { "cf-mitigated": "challenge" } });
+  }), /Failed scans: yar/);
+  assert.equal(get("select last_error from pom_sources").last_error, "provider_challenge");
+  assert.equal(get("select count(*) n from pom_evidence").n, 0);
+});

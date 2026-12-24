@@ -54,8 +54,10 @@ export function parseVideos(body, channel) {
 }
 
 async function request(fetcher, url, options = {}) {
-  const response = await fetcher(url, {...options, redirect: "error", signal: AbortSignal.timeout(12000)});
+  const response = await fetcher(url, {...options, redirect: "manual", signal: AbortSignal.timeout(12000)});
+  if (response.headers?.get("cf-mitigated") === "challenge") fail("provider_challenge");
   if (!response.ok) fail("http_" + response.status);
+  if (response.headers?.get("content-type")?.includes("text/html")) fail("unexpected_html");
   return response;
 }
 
@@ -79,7 +81,10 @@ export async function runMonitor(env, fetcher = fetch) {
         rows = parseVideos(await response.json(), source);
       }
     } catch (e) {
-      error = /^[a-z_0-9]{1,40}$/.test(e?.message || "") ? e.message : "fetch_or_parse_failed";
+      error = /^[a-z_0-9]{1,40}$/.test(e?.message || "") ? e.message :
+        e?.name === "TimeoutError" ? "timeout" :
+        e instanceof SyntaxError ? "invalid_json" :
+        e instanceof TypeError ? "request_type_error" : "fetch_or_parse_failed";
     }
     await saveScan(db, source, started, rows, error);
     if (error) fail(error);
