@@ -9,7 +9,6 @@ type Round = { local_date: string; starts_at: string; war_type: string; round_nu
 type Pause = { id: string; startsOn: string; endsOn: string; slots: string[]; note: string | null; createdAt: string };
 type Schedule = { today: string; weekStart: string; slots: Slot[]; events: Round[]; pauses: Pause[] };
 type NoticeKey = "loadError" | "saveError" | "restoreError" | "saved" | "restored" | "savedRefreshError" | "restoredRefreshError" | "session";
-type Notice = { kind: "error" | "success" | "warning"; key: NoticeKey };
 type FormErrors = { dates?: "invalidDates" | "invalidRange"; slots?: "invalidSlots"; note?: "invalidNote" };
 
 const endpoint = "/api/v2/games/where-winds-meet/war/schedule";
@@ -69,14 +68,13 @@ function validDate(value: string) {
 
 export function GuildWarSchedule({ language }: { language: Language }) {
   const t = copy[language];
-  const { confirm } = useGuildWarOverlay();
+  const { confirm, toast } = useGuildWarOverlay();
   const [data, setData] = useState<Schedule | null>(null);
   const [loading, setLoading] = useState(true);
   const [loginRequired, setLoginRequired] = useState(false);
   const [reload, setReload] = useState(0);
   const [pending, setPending] = useState<string | null>(null);
   const [needsRefresh, setNeedsRefresh] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [selectedSlots, setSelectedSlots] = useState<string[]>(["6:1", "0:1"]);
@@ -90,11 +88,11 @@ export function GuildWarSchedule({ language }: { language: Language }) {
   const showError = useCallback((error: unknown, key: NoticeKey) => {
     if (error instanceof ScheduleError && error.status === 401) {
       setLoginRequired(true);
-      setNotice({ kind: "error", key: "session" });
+      toast(t.session, "error");
     } else {
-      setNotice({ kind: "error", key });
+      toast(t[key], "error");
     }
-  }, []);
+  }, [t, toast]);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     const response = await requestSchedule("", { signal });
@@ -114,7 +112,6 @@ export function GuildWarSchedule({ language }: { language: Language }) {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    setNotice(null);
     void load(controller.signal)
       .catch((error: unknown) => { if (!controller.signal.aborted) showError(error, "loadError"); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -126,10 +123,10 @@ export function GuildWarSchedule({ language }: { language: Language }) {
     setNeedsRefresh(true);
     try {
       await load();
-      setNotice({ kind: "success", key: success });
+      toast(t[success], "success");
     } catch (error) {
       if (error instanceof ScheduleError && error.status === 401) showError(error, failure);
-      else setNotice({ kind: "warning", key: failure });
+      else toast(t[failure], "warning");
     }
   }
 
@@ -148,7 +145,6 @@ export function GuildWarSchedule({ language }: { language: Language }) {
     }
     mutationLock.current = true;
     setPending("save");
-    setNotice(null);
     try {
       await requestSchedule("", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -185,7 +181,6 @@ export function GuildWarSchedule({ language }: { language: Language }) {
         confirmLabel: t.confirm, cancelLabel: t.cancel,
       });
       if (!accepted) return;
-      setNotice(null);
       await requestSchedule("/" + encodeURIComponent(pause.id), { method: "DELETE" });
       await refreshAfterWrite("restored", "restoredRefreshError");
     } catch (error) {
@@ -215,9 +210,7 @@ export function GuildWarSchedule({ language }: { language: Language }) {
         </div>
       </header>
 
-      <div className={"gw-schedule-feedback" + (notice ? " is-" + notice.kind : "")} role="status" aria-live="polite" aria-atomic="true">
-        {loading ? t.loading : notice ? t[notice.key] : data && !loginRequired ? t.ready : ""}
-      </div>
+      {loading && <p role="status">{t.loading}</p>}
 
       {loginRequired ? (
         <section className="gw-schedule-panel gw-schedule-login" aria-labelledby="gw-schedule-login-title">

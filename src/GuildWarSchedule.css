@@ -43,23 +43,7 @@
 .gw-schedule-button.is-primary:hover:not(:disabled) { background: var(--gold); }
 .gw-schedule-button:disabled, .gw-schedule-controls:disabled .gw-schedule-button { opacity: .55; cursor: wait; }
 
-.gw-schedule-feedback {
-  display: flex;
-  align-items: center;
-  height: 5.5rem;
-  margin: 12px 0;
-  padding: 12px 16px;
-  overflow: auto;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.65;
-}
 
-.gw-schedule-feedback.is-error { border-color: #d78b9b; background: rgba(104, 30, 59, .24); color: #ffb8c7; }
-.gw-schedule-feedback.is-success { border-color: #5aab81; background: rgba(26, 76, 58, .24); color: #a5eac5; }
-.gw-schedule-feedback.is-warning { border-color: var(--gold); background: rgba(118, 77, 21, .2); color: var(--gold); }
 
 .gw-schedule-panel {
   min-width: 0;
@@ -148,6 +132,5 @@
   .gw-schedule-weekend > .gw-schedule-days, .gw-schedule-dates { grid-template-columns: 1fr; }
   .gw-schedule-days { gap: 10px; }
   .gw-schedule-slot { gap: 8px; padding: 9px 8px; }
-  .gw-schedule-feedback { height: 7rem; padding: 10px 12px; }
   .gw-schedule-login { padding: 24px 18px; }
 }

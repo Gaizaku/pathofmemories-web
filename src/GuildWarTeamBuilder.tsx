@@ -38,7 +38,7 @@ function normalizeBoard(roster:Player[], source:Record<string,Placement>|undefin
 }
 export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
   const th = language === "th";
-  const {notify,confirm} = useGuildWarOverlay();
+  const {toast,confirm} = useGuildWarOverlay();
   const summaryDialog = useRef<HTMLDialogElement>(null);
 
   const [rounds,setRounds] = useState<Round[]>([]);
@@ -50,14 +50,14 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
   const [search,setSearch] = useState("");
   const [draggingPlayer,setDraggingPlayer] = useState("");
   const [dropTarget,setDropTarget] = useState<DropTarget|null>(null);
-  const [error,setError] = useState("");
+  const showError = (message: string) => toast(message, "error");
   const [loading,setLoading] = useState(true);
   const [loadedRound,setLoadedRound] = useState("");
   const [saved,setSaved] = useState(false);
   const [cloudBusy,setCloudBusy] = useState(false);
   const [autoSaving,setAutoSaving] = useState(false);
   const [liveStatus,setLiveStatus] = useState<"offline"|"connecting"|"connected">("offline");
-  const [cloudMessage,setCloudMessage] = useState("");
+  const showSuccess = (message: string) => toast(message, "success");
   const [savedBoard,setSavedBoard] = useState("");
   const [publishedLink,setPublishedLink] = useState("");
   const [publishing,setPublishing] = useState(false);
@@ -88,9 +88,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
   savedBoardRef.current = savedBoard;
   const roundCache = useRef<Record<string,{players:Player[];board:Record<string,Placement>;organizer:string;revision:number;savedBoard:string}>>({});
   activeRound.current = round;
-  useEffect(()=>{setRevision(0);setSavedBoard("");setPublishedLink("");setCloudMessage("");},[round]);
-  useEffect(()=>{if(cloudMessage)notify(cloudMessage,"success");},[cloudMessage,notify]);
-  useEffect(()=>{if(error)notify(error,"error");},[error,notify]);
+  useEffect(()=>{setRevision(0);setSavedBoard("");setPublishedLink("");},[round]);
   useEffect(()=>{
     if(!organizer||loading||loadedRound!==round)return;
     let stopped=false;
@@ -140,8 +138,8 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
   async function quickAddPlayer() {
     const requestedRound=round,name=quickName.trim(),nickname=quickNickname.trim();
     if(!organizer||loading||loadedRound!==round||quickAdding||cancellingPlayer||!requestedRound)return;
-    if(!quickPlayerId&&!name){setError(th?"กรุณาเลือกผู้เล่นหรือใส่ชื่อตัวละครใหม่":"Select a player or enter a new character name");return;}
-    setQuickAdding(true);setError("");setCloudMessage("");
+    if(!quickPlayerId&&!name){showError(th?"กรุณาเลือกผู้เล่นหรือใส่ชื่อตัวละครใหม่":"Select a player or enter a new character name");return;}
+    setQuickAdding(true);
     try{
       const response=await fetch(base+"/war/events/"+requestedRound+"/quick-player",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({playerId:quickPlayerId||undefined,characterName:name,nickname,preferredRole:quickRole})});
       const data=await response.json();
@@ -158,8 +156,8 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
       if(cached&&!cached.players.some(item=>item.player_id===player.player_id))roundCache.current[requestedRound]={...cached,players:[...cached.players,player].sort((a,b)=>a.character_name.localeCompare(b.character_name))};
       setQuickName("");setQuickNickname("");setQuickRole("");setQuickPlayerId("");
       setDirectoryPlayers(current=>current.some(item=>item.id===player.player_id)?current:[...current,{id:player.player_id,character_name:player.character_name,nickname:player.nickname||"",loadouts:player.loadouts}].sort((a,b)=>a.character_name.localeCompare(b.character_name)));
-      setCloudMessage(th?"เพิ่มผู้เล่นเข้ารอบนี้แล้ว · ลากไปจัดทีมได้เลย":"Player added to this round · drag them into a team");
-    }catch(error){setError(error instanceof Error?error.message:(th?"เพิ่มผู้เล่นไม่สำเร็จ":"Could not add player"));}
+      showSuccess(th?"เพิ่มผู้เล่นเข้ารอบนี้แล้ว · ลากไปจัดทีมได้เลย":"Player added to this round · drag them into a team");
+    }catch(error){showError(error instanceof Error?error.message:(th?"เพิ่มผู้เล่นไม่สำเร็จ":"Could not add player"));}
     finally{setQuickAdding(false);}
   }
   async function cancelRegistration(player:Player) {
@@ -167,7 +165,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
     const accepted=await confirm({title:th?"ยกเลิกการลงทะเบียน":"Cancel registration",message:th?"ยกเลิกการลงทะเบียนของ "+player.character_name+" เฉพาะรอบนี้? ข้อมูลผู้เล่นและรอบอื่นจะยังอยู่":"Cancel "+player.character_name+"'s registration for this round only? The player and other rounds will remain.",confirmLabel:th?"ยกเลิกรอบนี้":"Cancel this round",cancelLabel:th?"กลับ":"Keep",danger:true});
     if(!accepted)return;
     const requestedRound=round;
-    setCancellingPlayer(player.player_id);setError("");setCloudMessage("");
+    setCancellingPlayer(player.player_id);
     const nextBoard={...board};delete nextBoard[player.player_id];
     try{
       const response=await fetch(base+"/war/events/"+requestedRound+"/registrations/"+player.player_id,{method:"DELETE"});
@@ -184,8 +182,8 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
         setRevision(data.draftRevision||0);
         setSavedBoard(JSON.stringify(data.draftBoard));
       }
-      setCloudMessage(th?"ยกเลิกผู้เล่นออกจากรอบนี้แล้ว":"Player cancelled for this round");
-    }catch(error){setError(error instanceof Error?error.message:(th?"ยกเลิกการลงทะเบียนไม่สำเร็จ":"Could not cancel registration"));}
+      showSuccess(th?"ยกเลิกผู้เล่นออกจากรอบนี้แล้ว":"Player cancelled for this round");
+    }catch(error){showError(error instanceof Error?error.message:(th?"ยกเลิกการลงทะเบียนไม่สำเร็จ":"Could not cancel registration"));}
     finally{setCancellingPlayer("");}
   }
 
@@ -193,7 +191,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
     if(!organizer||cloudBusy||loading||loadedRound!==round)return;
     const requestedRound=round;
     if(!silent)failedAutoSaveSnapshot.current="";
-    setCloudBusy(true);if(silent)setAutoSaving(true);setCloudMessage("");setError("");
+    setCloudBusy(true);if(silent)setAutoSaving(true);
     try {
       const response=await fetch(base+"/war/events/"+requestedRound+"/draft",{
         method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision,board})
@@ -212,11 +210,11 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
       setSavedBoard(JSON.stringify(board));
       setRevision(data.revision);
       failedAutoSaveSnapshot.current="";
-      if(!silent)setCloudMessage(th?"บันทึกออนไลน์แล้ว · ยังไม่ประกาศ":"Saved online · Not published");
+      if(!silent)showSuccess(th?"บันทึกออนไลน์แล้ว · ยังไม่ประกาศ":"Saved online · Not published");
     }catch(err){
       if(activeRound.current===requestedRound){
         if(silent)failedAutoSaveSnapshot.current=JSON.stringify(boardRef.current);
-        setError(err instanceof Error?err.message:"Request failed");
+        showError(err instanceof Error?err.message:"Request failed");
       }
     }
     finally{setCloudBusy(false);if(silent)setAutoSaving(false);}
@@ -229,7 +227,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
     const accepted=await confirm({title:th?"ประกาศทีม":"Publish teams",message:th?"ประกาศทีมฉบับนี้? ผู้มีลิงก์จะดูรายชื่อ อาวุธ และตำแหน่งได้ โดยไม่ต้องล็อกอิน":"Publish this edition? Anyone with the link can view names, weapons and assignments without signing in.",confirmLabel:th?"ประกาศทีม":"Publish",cancelLabel:th?"ยกเลิก":"Cancel"});
     if(!accepted){if(summaryWasOpen)summaryDialog.current?.showModal();return;}
     const requestedRound=round;
-    setPublishing(true);setError("");
+    setPublishing(true);
     try{
       const response=await fetch(base+"/war/events/"+round+"/publications",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision})});
       const result=await response.json();
@@ -238,20 +236,20 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
         :(th?"ยังประกาศไม่สำเร็จ กรุณาตรวจว่าระบบประกาศพร้อมใช้งาน แล้วลองใหม่":"Publishing is unavailable. Check setup and retry."));
       if(activeRound.current===requestedRound){
         setPublishedLink(window.location.origin+"/games/where-winds-meet/guild-war/published/"+requestedRound+"/"+result.id);
-        setCloudMessage(result.webhook==="sent"?(th?"ประกาศทีมและส่ง Discord แล้ว":"Published and sent to Discord") : result.webhook==="unconfigured"?(th?"ประกาศทีมแล้ว · ยังไม่ตั้งค่า Discord Webhook":"Published · Discord Webhook is not configured") : result.webhook==="failed"?(th?"ประกาศทีมแล้ว · ส่ง Discord ไม่สำเร็จ":"Published · Discord delivery failed") : (th?"ประกาศทีมแล้ว":"Published"));
+        showSuccess(result.webhook==="sent"?(th?"ประกาศทีมและส่ง Discord แล้ว":"Published and sent to Discord") : result.webhook==="unconfigured"?(th?"ประกาศทีมแล้ว · ยังไม่ตั้งค่า Discord Webhook":"Published · Discord Webhook is not configured") : result.webhook==="failed"?(th?"ประกาศทีมแล้ว · ส่ง Discord ไม่สำเร็จ":"Published · Discord delivery failed") : (th?"ประกาศทีมแล้ว":"Published"));
       }
-    }catch(e){setError(e instanceof Error?e.message:"Publish failed");}
+    }catch(e){showError(e instanceof Error?e.message:"Publish failed");}
     finally{setPublishing(false);if(summaryWasOpen&&!summaryDialog.current?.open)summaryDialog.current?.showModal();}
   }
 
   async function announceRounds() {
     const selected = announcementRounds.filter(id => rounds.some(item => item.id === id)).sort((left, right) => rounds.findIndex(item => item.id === left) - rounds.findIndex(item => item.id === right));
     if (!selected.length || selected.length > 4) {
-      setError(th ? "กรุณาเลือก 1–4 รอบที่ต้องการประกาศ" : "Select 1–4 rounds to announce");
+      showError(th ? "กรุณาเลือก 1–4 รอบที่ต้องการประกาศ" : "Select 1–4 rounds to announce");
       return;
     }
     if (!await confirm({title:th ? `ประกาศรอบวอร์ ${selected.length} รอบ` : `Announce ${selected.length} War rounds`,message:th ? "ประกาศรอบที่เลือกเป็นข้อความ Discord เดียวพร้อมปุ่มเปลี่ยนรอบ?" : "Send the selected rounds as one Discord message with round buttons?",confirmLabel:th ? "ประกาศ" : "Announce",cancelLabel:th ? "ยกเลิก" : "Cancel"})) return;
-    setAnnouncing(true);setError("");setCloudMessage("");
+    setAnnouncing(true);
     try {
       const response = await fetch(base + "/war/announcements", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({eventIds:selected})});
       const result = await response.json();
@@ -265,9 +263,9 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
         throw new Error(th ? "ประกาศรอบวอร์ไม่สำเร็จ" : "Could not announce the selected rounds");
       }
       setAnnouncementPanel(false);setAnnouncementRounds([]);
-      setCloudMessage(result.webhook === "sent" ? (th ? `ส่งประกาศ ${selected.length} รอบไป Discord แล้ว` : `${selected.length}-round announcement sent to Discord`) : result.webhook === "unconfigured" ? (th ? "เตรียมประกาศแล้ว · ยังไม่ตั้งค่า Discord Webhook" : "Prepared · Discord Webhook is not configured") : (th ? "เตรียมประกาศแล้ว แต่ส่ง Discord ไม่สำเร็จ" : "Prepared, but Discord delivery failed"));
+      showSuccess(result.webhook === "sent" ? (th ? `ส่งประกาศ ${selected.length} รอบไป Discord แล้ว` : `${selected.length}-round announcement sent to Discord`) : result.webhook === "unconfigured" ? (th ? "เตรียมประกาศแล้ว · ยังไม่ตั้งค่า Discord Webhook" : "Prepared · Discord Webhook is not configured") : (th ? "เตรียมประกาศแล้ว แต่ส่ง Discord ไม่สำเร็จ" : "Prepared, but Discord delivery failed"));
     } catch (error) {
-      setError(error instanceof Error ? error.message : (th ? "ประกาศรอบวอร์ไม่สำเร็จ" : "Could not announce the selected rounds"));
+      showError(error instanceof Error ? error.message : (th ? "ประกาศรอบวอร์ไม่สำเร็จ" : "Could not announce the selected rounds"));
     } finally {
       setAnnouncing(false);
     }
@@ -282,9 +280,9 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
   async function copyBoardToRounds() {
     const destinations=copyRounds.filter(destination=>destination!==round);
     if(!organizer||copying||cloudBusy||publishing||loading||loadedRound!==round||!destinations.length)return;
-    if(!Object.keys(board).length){setError(th?"ยังไม่มีทีมให้คัดลอก":"There is no team to copy");return;}
+    if(!Object.keys(board).length){showError(th?"ยังไม่มีทีมให้คัดลอก":"There is no team to copy");return;}
     if(!await confirm({title:th?"คัดลอกการจัดทีม":"Copy team arrangement",message:th?`คัดลอกทีมนี้ไปแทนฉบับร่างของ ${destinations.length} รอบที่เลือก? รายชื่อที่ไม่ได้ลงรอบนั้นจะถูกข้าม`:`Replace the online drafts for ${destinations.length} selected rounds? Players not registered for a round will be skipped.`,confirmLabel:th?"คัดลอก":"Copy",cancelLabel:th?"ยกเลิก":"Cancel"}))return;
-    setCopying(true);setCloudMessage("");setError("");
+    setCopying(true);
     const outcomes=await Promise.all(destinations.map(async destination=>{
       try {
       const [rosterResponse,draftResponse]=await Promise.all([
@@ -319,8 +317,8 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
     }));
     const done=outcomes.filter((outcome):outcome is {destination:string;count:number}=>"count" in outcome);
     const failed=outcomes.filter((outcome):outcome is {destination:string;error:string}=>"error" in outcome);
-    if(done.length){setCloudMessage(th?`คัดลอกทีมไป ${done.length} รอบแล้ว · เปลี่ยนรอบปลายทางเพื่อตรวจ`:`Copied the team to ${done.length} rounds · Switch to a destination to review`);setCopyRounds([]);setCopyPanel(false);}
-    if(failed.length)setError(th?`คัดลอกไม่สำเร็จ ${failed.length} รอบ: ${failed.map(outcome=>rounds.find(item=>item.id===outcome.destination)?.war_type||outcome.destination).join(", ")}`:`Could not copy ${failed.length} rounds: ${failed.map(outcome=>outcome.error).join(", ")}`);
+    if(done.length){showSuccess(th?`คัดลอกทีมไป ${done.length} รอบแล้ว · เปลี่ยนรอบปลายทางเพื่อตรวจ`:`Copied the team to ${done.length} rounds · Switch to a destination to review`);setCopyRounds([]);setCopyPanel(false);}
+    if(failed.length)showError(th?`คัดลอกไม่สำเร็จ ${failed.length} รอบ: ${failed.map(outcome=>rounds.find(item=>item.id===outcome.destination)?.war_type||outcome.destination).join(", ")}`:`Could not copy ${failed.length} rounds: ${failed.map(outcome=>outcome.error).join(", ")}`);
     setCopying(false);
   }
 
@@ -338,7 +336,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
     const c = new AbortController();
     get(base+"/war/events",c.signal).then(d=>{
       setRounds(d.events||[]); setRound(r=>r||d.events?.[0]?.id||"");setLoading(false);
-    }).catch(()=>{if(!c.signal.aborted){setError(th?"โหลดรอบ War ไม่สำเร็จ":"Could not load rounds");setLoading(false);}});
+    }).catch(()=>{if(!c.signal.aborted){showError(th?"โหลดรอบ War ไม่สำเร็จ":"Could not load rounds");setLoading(false);}});
     return ()=>c.abort();
   },[]);
   useEffect(()=>{
@@ -375,7 +373,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
     if(!round)return;
     const c=new AbortController();
     const cached=roundCache.current[round];
-    setLoading(!cached);setError("");setLoadedRound(cached?round:"");setDraggingPlayer("");setDropTarget(null);
+    setLoading(!cached);setLoadedRound(cached?round:"");setDraggingPlayer("");setDropTarget(null);
     if(cached){
       setPlayers(cached.players);setBoard(cached.board);setOrganizer(cached.organizer);setRevision(cached.revision);setSavedBoard(cached.savedBoard);setSaved(true);
     }
@@ -403,7 +401,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
         roundCache.current[round]=next;
         setUnassignedByRound(current=>({...current,[round]:unassignedCount(roster,valid)}));
         setPlayers(next.players);setBoard(next.board);setOrganizer(next.organizer);setRevision(next.revision);setSavedBoard(next.savedBoard);setLoadedRound(round);setLoading(false);setSaved(true);
-      }catch{if(!c.signal.aborted){setLoading(false);setError(th?"โหลดรายชื่อไม่สำเร็จ กด Refresh เพื่อลองใหม่":"Could not load roster. Refresh to retry.");}}
+      }catch{if(!c.signal.aborted){setLoading(false);showError(th?"โหลดรายชื่อไม่สำเร็จ กด Refresh เพื่อลองใหม่":"Could not load roster. Refresh to retry.");}}
     })();
     return ()=>c.abort();
   },[round]);
@@ -413,7 +411,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
     const cached=roundCache.current[round];
     if(cached)roundCache.current[round]={...cached,board,organizer,revision,savedBoard};
     try{localStorage.setItem("pom-board-v2:"+round,JSON.stringify(board));setSaved(true);}
-    catch{setSaved(false);setError(th?"บันทึกฉบับร่างในเครื่องไม่ได้":"Could not save local draft");}
+    catch{setSaved(false);showError(th?"บันทึกฉบับร่างในเครื่องไม่ได้":"Could not save local draft");}
   },[board,loadedRound,round,organizer,revision,savedBoard]);
   function limitedTeam(team:string){return !!team&&team!=="STANDBY";}
   function teamMemberCount(team:string){return players.filter(p=>board[p.player_id]?.team===team).length;}
@@ -437,7 +435,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
   function move(id:string,team:string,target?:string){
     if(!organizer||publishing||loading||!players.some(p=>p.player_id===id)||id===target)return;
     if(destinationIsFull(team,id,target)){
-      setError(th?"ทีมนี้เต็มแล้ว (สูงสุด 5 คน) · วางทับผู้เล่นเพื่อสลับทีมได้":"This team is full (maximum 5). Drop on a player to swap teams.");
+      showError(th?"ทีมนี้เต็มแล้ว (สูงสุด 5 คน) · วางทับผู้เล่นเพื่อสลับทีมได้":"This team is full (maximum 5). Drop on a player to swap teams.");
       return;
     }
     setBoard(previous=>{
@@ -459,15 +457,15 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
       }
       return next;
     });
-    setError("");setDraggingPlayer("");setDropTarget(null);
+    setDraggingPlayer("");setDropTarget(null);
   }
   function autoAssign(){
     if(!organizer||publishing||loading||loadedRound!==round)return;
     const result=autoAssignUnassigned(players,board);
-    if(result.assigned===0&&result.standby===0){setCloudMessage(th?"ไม่มีผู้เล่นที่ยังไม่จัดทีม":"Everyone is already assigned");return;}
+    if(result.assigned===0&&result.standby===0){showSuccess(th?"ไม่มีผู้เล่นที่ยังไม่จัดทีม":"Everyone is already assigned");return;}
     setBoard(result.board);
-    setError("");
-    setCloudMessage(th?`จัดผู้เล่นเพิ่ม ${result.assigned} คน${result.standby?` · สำรอง ${result.standby} คน`:""} · ตรวจทีมก่อนบันทึก`:`Assigned ${result.assigned} players${result.standby?` · ${result.standby} standby`:""} · Review before saving`);
+
+    showSuccess(th?`จัดผู้เล่นเพิ่ม ${result.assigned} คน${result.standby?` · สำรอง ${result.standby} คน`:""} · ตรวจทีมก่อนบันทึก`:`Assigned ${result.assigned} players${result.standby?` · ${result.standby} standby`:""} · Review before saving`);
   }
   async function clearBoard(){
     if(!await confirm({title:th?"ล้างทีม":"Clear team",message:th?"ล้างทีมของรอบนี้? การจัดทีมในเครื่องจะถูกลบ และต้องกดบันทึกเพื่ออัปเดตฉบับร่างออนไลน์":"Clear this round's team? The local board will be cleared; save afterwards to update the online draft.",confirmLabel:th?"ล้างทีม":"Clear",cancelLabel:th?"ยกเลิก":"Cancel",danger:true}))return;
@@ -494,7 +492,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
   function setTower(id:string,lane:string,center=false) {
     if(!organizer||publishing||loading||!board[id]||board[id].team==="STANDBY")return;
     if(lane&&Object.entries(board).filter(([pid,p])=>pid!==id&&p.tower===lane).length>=3){
-      setError(th?"Tower ตำแหน่งนี้ครบ 3 คนแล้ว":"This tower already has 3 players");return;
+      showError(th?"Tower ตำแหน่งนี้ครบ 3 คนแล้ว":"This tower already has 3 players");return;
     }
     setBoard(current=>{
       const next={...current};
@@ -505,7 +503,7 @@ export function GuildWarTeamBuilder({language}:{language:"th"|"en"}) {
         others.forEach((player,index)=>{next[player.player_id]={...next[player.player_id],towerPosition:index+1};});
       }else next[id]={...next[id],tower:lane,towerPosition:current[id].tower===lane?current[id].towerPosition??0:others.length};
       return next;
-    });setError("");
+    });
   }
   function role(p:Player){return p.loadouts.find(l=>l.id===board[p.player_id]?.loadout)?.role||p.preferred_role||p.loadouts[0]?.role||"—";}
   function card(p:Player){
