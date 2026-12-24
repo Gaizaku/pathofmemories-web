@@ -15,24 +15,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           node --input-type=module <<'JS'
-          const {CLOUDFLARE_API_TOKEN: token,CLOUDFLARE_ACCOUNT_ID: acct}=process.env;
-          const base='https://api.cloudflare.com/client/v4/accounts/'+acct;
-          async function call(path,sql){
-            const r=await fetch(base+path,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(sql?{method:'POST',body:JSON.stringify({sql})}:{})});
-            const data=await r.json();
-            if (!data.success) throw new Error('Cloudflare '+r.status+' '+data.errors.map(e=>e.code));
-            return data.result;
+          for(const url of ['https://codes.yar.gg/api/codes','https://codes.yar.gg/api/codes/','https://codes.yar.gg/']){
+          try{
+          const r=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(12000)});
+          const s=await r.text();
+          console.log('D1RESULT',url,r.status,r.headers.get('location'),r.headers.get('content-type'),s.length,JSON.stringify(s.slice(0,350)));
+          }catch(e){console.log('D1RESULT',e.name,e.message,e.cause?.code)}
           }
-          const db='/d1/database/eb84fe49-59e3-4c73-bb5c-0002921ca5e6';
-          const info=await call(db);
-          if(info.name!=='pathofmemories-redeem-codes') throw Error('Unexpected database');
-          console.log('DBINFO', info.name, info.created_at);
-          const queries=[
-          "SELECT name,applied_at FROM d1_migrations ORDER BY id",
-          "SELECT source_id,attempted_at,succeeded_at,last_count,last_error,failures FROM pom_sources",
-          "SELECT source_id,state,COUNT(*) n,COUNT(DISTINCT code) codes,SUM(baseline) baseline,MIN(first_seen) first_seen,MAX(last_changed) last_changed FROM pom_evidence GROUP BY source_id,state",
-          "SELECT code,state,listed_at,first_seen FROM pom_evidence WHERE source_id='yar' AND state='active' ORDER BY listed_at DESC LIMIT 3"
-          ];
-          for(const sql of queries)console.log('D1RESULT',JSON.stringify((await call(db+'/query',sql))[0].results));
-          console.log('CRONS',JSON.stringify(await call('/workers/scripts/pathofmemories-redeem-shadow/schedules')));
           JS
