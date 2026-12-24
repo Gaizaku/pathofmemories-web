@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {announcementCustomId, buildAnnouncementPayload, isValidAnnouncementEventIds, parseAnnouncementCustomId} from "./discord-announcement.mjs";
+import {sendRegistrationReminder, announcementCustomId, buildAnnouncementPayload, isValidAnnouncementEventIds, parseAnnouncementCustomId} from "./discord-announcement.mjs";
 
 const snapshot = {
   event: {startsAt: "2026-09-19T12:30:00.000Z", warType: "League"},
@@ -96,4 +96,38 @@ test('three Rank rounds keep slot numbers 2–4 while button IDs keep their posi
   const last=buildAnnouncementPayload(rounds,2);
   assert.match(last.embeds[0].description,/รอบ 4 Rank 21\.00/);
   assert.equal(parseAnnouncementCustomId(last.components[0].components[2].custom_id).selectedIndex,2);
+});
+
+test("Friday reminders only ping the exact member role in the destination guild", async t => {
+  const env = {DISCORD_BOT_TOKEN:"mock", DISCORD_CHANNEL_ID:"123456789012345678", PUBLIC_ORIGIN:"https://example.org"};
+  const guild = "222222222222222222";
+  const member = {name:"Where Winds Meet Member", id:"333333333333333333"};
+  const other = {name:"Where Winds Meet Member VIP", id:"444444444444444444"};
+  let roles, payload;
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const api = "https://discord.com/api/v10";
+    assert.equal(options.headers.Authorization, "Bot mock");
+    if (url === api + "/channels/" + env.DISCORD_CHANNEL_ID) return Response.json({guild_id:guild});
+    if (url === api + "/guilds/" + guild + "/roles") {
+      return roles ? Response.json(roles) : new Response(null, {status:403});
+    }
+    assert.equal(url, api + "/channels/" + env.DISCORD_CHANNEL_ID + "/messages");
+    assert.equal(options.method, "POST");
+    payload = JSON.parse(options.body);
+    return Response.json({id:"sent"});
+  });
+  const start = Date.parse("2026-12-25T11:00:00Z");
+  roles = [other, member];
+  for (let week = 0; week < 12; week++) {
+    await sendRegistrationReminder(env, start + week * 604800000);
+    assert.equal(payload.content.split("\n")[0], "<@&" + member.id + ">");
+    assert.deepEqual(payload.allowed_mentions, {parse:[], roles:[member.id]});
+    assert.match(payload.components[0].components[0].url, /guild-war\/register\/$/);
+  }
+  for (roles of [[other], [member, {...member,id:other.id}], null]) {
+    await sendRegistrationReminder(env, start);
+    assert.doesNotMatch(payload.content, /<@|@everyone|@here/);
+    assert.deepEqual(payload.allowed_mentions, {parse:[], roles:[]});
+  }
 });

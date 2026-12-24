@@ -215,12 +215,39 @@ const registrationReminders = [
 const firstReminder = Date.parse("2026-12-25T11:00:00Z");
 const weekMs = 7 * 24 * 60 * 60 * 1000;
 
+async function registrationRoleId(env) {
+  if (!env.DISCORD_BOT_TOKEN || !/^\d{15,25}$/.test(env.DISCORD_CHANNEL_ID || "")) return null;
+  const headers = {Authorization: "Bot " + env.DISCORD_BOT_TOKEN};
+  async function read(path) {
+    const response = await fetch("https://discord.com/api/v10" + path, {
+      headers, redirect: "manual", signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) throw new Error("Discord lookup failed");
+    return response.json();
+  }
+  try {
+    const channel = await read("/channels/" + env.DISCORD_CHANNEL_ID);
+    if (!/^\d{15,25}$/.test(channel.guild_id)) return null;
+    const roles = await read("/guilds/" + channel.guild_id + "/roles");
+    const matches = roles.filter(role => role.name === "Where Winds Meet Member");
+    if (matches.length === 1 && matches[0].id !== channel.guild_id && /^\d{15,25}$/.test(matches[0].id)) {
+      return matches[0].id;
+    }
+  } catch {
+    // Keep the Friday reminder working even if Discord role lookup fails.
+  }
+  return null;
+}
+
 export async function sendRegistrationReminder(env, scheduledTime) {
   const week = Math.max(0, Math.floor((scheduledTime - firstReminder) / weekMs));
   const reminder = registrationReminders[week % registrationReminders.length];
   const registrationUrl = new URL("/games/where-winds-meet/guild-war/register/", env.PUBLIC_ORIGIN);
+  const roleId = await registrationRoleId(env);
+  if (!roleId) console.warn("Registration reminder proceeding without a role mention: no unique role resolved");
   const result = await sendBotMessage(env, {
     content: [
+      ...(roleId ? [`<@&${roleId}>`] : []),
       reminder.text,
       "",
       "⭐ **ขาประจำ** ระบบลงให้แล้ว ถ้าไม่ว่างรอบไหน ให้ติ๊กออกในโหมดปกติแล้วกดบันทึกได้เลย เฉพาะสัปดาห์นี้นะ!",
@@ -228,7 +255,7 @@ export async function sendRegistrationReminder(env, scheduledTime) {
     components: [{type: 1, components: [
       {type: 2, style: 5, label: reminder.label, url: registrationUrl.href},
     ]}],
-    allowed_mentions: {parse: []},
+    allowed_mentions: {parse: [], roles: roleId ? [roleId] : []},
     nonce: "war-" + new Date(scheduledTime).toISOString().slice(0, 10),
     enforce_nonce: true,
   });
