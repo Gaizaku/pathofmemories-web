@@ -87,3 +87,23 @@ test("disabled by default, no fallback to Guild War, optional YouTube and partia
   assert.equal(get("select count(*) n from pom_evidence").n,5);
   assert.equal(get("select last_error from pom_sources where failures=1").last_error,"http_429");
 });
+
+import worker from "../redeem/worker.mjs";
+
+test("dedicated cron ignores other schedules and only contacts yar.gg", async t => {
+  const {db, get} = fixture(t);
+  const env = { REDEEM_DB: db, REDEEM_MODE: "shadow", YOUTUBE_API_KEY: "unused" };
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async url => {
+    calls.push(url);
+    return Response.json(feed);
+  });
+  const cron = "7,37 * * * *";
+  await worker.scheduled({ cron: "0 11 * * FRI" }, env);
+  await worker.scheduled({ cron }, { ...env, REDEEM_MODE: "off" });
+  assert.equal(calls.length, 0);
+  await worker.scheduled({ cron }, env);
+  assert.deepEqual(calls, ["https://codes.yar.gg/api/codes"]);
+  assert.equal(get("select count(*) n from pom_evidence").n, 1);
+  assert.equal(worker.fetch, undefined);
+});
