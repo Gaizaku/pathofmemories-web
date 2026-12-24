@@ -9,60 +9,30 @@ jobs:
   shadow:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: node --test guild-war-v2/redeem.test.mjs
       - name: Dedicated Redeem D1
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          set -euo pipefail
-          db=pathofmemories-redeem-codes
-          lookup() {
-            npx wrangler d1 list --json | jq -r --arg name "$db" '.[] | select(.name==$name) | .uuid'
+          node --input-type=module <<'JS'
+          const {CLOUDFLARE_API_TOKEN: token,CLOUDFLARE_ACCOUNT_ID: acct}=process.env;
+          const base='https://api.cloudflare.com/client/v4/accounts/'+acct;
+          async function call(path,sql){
+            const r=await fetch(base+path,{headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(sql?{method:'POST',body:JSON.stringify({sql})}:{})});
+            const data=await r.json();
+            if (!data.success) throw new Error('Cloudflare '+r.status+' '+data.errors.map(e=>e.code));
+            return data.result;
           }
-          uuid=$(lookup)
-          if [[ -z "$uuid" ]]; then
-            npx wrangler d1 create "$db" --location apac --no-update-config
-            uuid=$(lookup)
-          fi
-          [[ "$uuid" =~ ^[0-9a-f-]{36}$ && "$uuid" != baccc4e1-a5a2-4398-922a-1ff43d80e03f ]]
-          echo "Redeem ID $uuid"
-          cat > wrangler.redeem.toml <<EOF
-          name = "pathofmemories-redeem-shadow"
-          main = "redeem/worker.mjs"
-          compatibility_date = "2026-09-01"
-          workers_dev = false
-          preview_urls = false
-          
-          [triggers]
-          crons = ["7,37 * * * *"]
-          
-          [vars]
-          REDEEM_MODE = "shadow"
-          
-          [[d1_databases]]
-          binding = "REDEEM_DB"
-          database_name = "pathofmemories-redeem-codes"
-          database_id = "$uuid"
-          migrations_dir = "redeem"
-          EOF
-          cat > redeem/worker.mjs <<'EOF'
-          import { runMonitor } from "./monitor.mjs";
-          
-          export default {
-            async scheduled(controller, env) {
-              if (controller.cron !== "7,37 * * * *") return;
-              // Pass only the dedicated database and mode. This worker polls yar.gg only.
-              await runMonitor({ REDEEM_DB: env.REDEEM_DB, REDEEM_MODE: env.REDEEM_MODE });
-            },
-          };
-          EOF
-          npx wrangler d1 migrations apply REDEEM_DB --remote --config wrangler.redeem.toml
-          npx wrangler deploy --config wrangler.redeem.toml
+          const db='/d1/database/eb84fe49-59e3-4c73-bb5c-0002921ca5e6';
+          const info=await call(db);
+          if(info.name!=='pathofmemories-redeem-codes') throw Error('Unexpected database');
+          console.log('DBINFO', info.name, info.created_at);
+          const queries=[
+          "SELECT name,applied_at FROM d1_migrations ORDER BY id",
+          "SELECT source_id,attempted_at,succeeded_at,last_count,last_error,failures FROM pom_sources",
+          "SELECT source_id,state,COUNT(*) n,COUNT(DISTINCT code) codes,SUM(baseline) baseline,MIN(first_seen) first_seen,MAX(last_changed) last_changed FROM pom_evidence GROUP BY source_id,state",
+          "SELECT code,state,listed_at,first_seen FROM pom_evidence WHERE source_id='yar' AND state='active' ORDER BY listed_at DESC LIMIT 3"
+          ];
+          for(const sql of queries)console.log('D1RESULT',JSON.stringify((await call(db+'/query',sql))[0].results));
+          console.log('CRONS',JSON.stringify(await call('/workers/scripts/pathofmemories-redeem-shadow/schedules')));
+          JS
