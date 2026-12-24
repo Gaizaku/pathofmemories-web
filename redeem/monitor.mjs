@@ -1,3 +1,5 @@
+import { saveScan } from "./d1.mjs";
+
 // Discovery only. No webhook, Discord token or public route is used.
 export const channels = [
   "UCl0mLtUb4fOvdaRIK9C2FkQ", // @HavokzzGaming
@@ -59,11 +61,9 @@ async function request(fetcher, url, options = {}) {
 
 export async function runMonitor(env, fetcher = fetch) {
   if (env.REDEEM_MODE !== "shadow") return;
-  const {SUPABASE_URL: base, SUPABASE_SECRET_KEY: key, YOUTUBE_API_KEY: yt} = env;
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(base || "") || !key)
-    fail("missing_supabase_config");
-  const rpc = base.replace(/\/$/, "") + "/rest/v1/rpc/pom_scan";
-  const sources = ["yar", ...channels];
+  const {REDEEM_DB: db, YOUTUBE_API_KEY: yt} = env;
+  if (!db || db === env.GUILD_WAR_DB) fail("missing_dedicated_redeem_db");
+  const sources = yt ? ["yar", ...channels] : ["yar"];
   const results = await Promise.allSettled(sources.map(async source => {
     const started = new Date().toISOString();
     let rows = [], error = null;
@@ -71,7 +71,6 @@ export async function runMonitor(env, fetcher = fetch) {
       if (source === "yar") {
         rows = parseYar(await (await request(fetcher, "https://codes.yar.gg/api/codes")).json());
       } else {
-        if (!yt) fail("missing_youtube_key");
         const params = new URLSearchParams({part: "snippet", maxResults: "10",
           playlistId: "UU" + source.slice(2),
           fields: "items(snippet(channelId,publishedAt,title,description,resourceId/videoId))"});
@@ -82,10 +81,7 @@ export async function runMonitor(env, fetcher = fetch) {
     } catch (e) {
       error = /^[a-z_0-9]{1,40}$/.test(e?.message || "") ? e.message : "fetch_or_parse_failed";
     }
-    await request(fetcher, rpc, {method: "POST", headers: {
-      apikey: key, "Content-Type": "application/json",
-      ...(key.startsWith("eyJ") ? {Authorization: "Bearer " + key} : {})
-    }, body: JSON.stringify({source_id: source, started, rows_in: rows, failure: error})});
+    await saveScan(db, source, started, rows, error);
     if (error) fail(error);
   }));
   const failed = sources.filter((_, i) => results[i].status === "rejected");

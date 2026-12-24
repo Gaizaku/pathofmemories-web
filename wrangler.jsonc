@@ -18,6 +18,11 @@
       "binding": "GUILD_WAR_DB",
       "database_name": "pathofmemories-guild-war",
       "database_id": "baccc4e1-a5a2-4398-922a-1ff43d80e03f"
+    },
+    {
+      "binding": "REDEEM_DB",
+      "database_name": "pathofmemories-redeem-codes",
+      "migrations_dir": "redeem"
     }
   ]
 }

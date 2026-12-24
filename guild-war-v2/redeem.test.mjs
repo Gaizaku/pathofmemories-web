@@ -20,25 +20,70 @@ test("only contextual YouTube matches and never verified automatically", () => {
   v.items[0].snippet.title="different game";
   assert.deepEqual(parseVideos(v,channels[0]),[]);
 });
-test("disabled by default, isolated failures, no Discord requests",async()=>{
-  const calls=[];
-  const env={SUPABASE_URL:"https://test.supabase.co", SUPABASE_SECRET_KEY:"secret",YOUTUBE_API_KEY:"pilot"};
-  const mock=async (url,opts)=>{
-    calls.push(url);
-    if (url.startsWith("https://codes.yar.gg/")) return Response.json(feed);
-    if (url.startsWith("https://www.googleapis.com/")) {
-      const ch="UC"+new URL(url).searchParams.get("playlistId").slice(2);
-      assert.ok(channels.includes(ch));
-      return ch===channels[0]?new Response(null,{status:429}):Response.json(playlist(ch,"Gift code: AB123abc"));
+
+import {DatabaseSync} from "node:sqlite";
+import {readFileSync} from "node:fs";
+import {saveScan} from "../redeem/d1.mjs";
+
+function fixture(t) {
+  const sql = new DatabaseSync(":memory:");
+  t.after(() => sql.close());
+  sql.exec(readFileSync(new URL("../redeem/001_shadow.sql", import.meta.url),"utf8"));
+  const db = {
+    prepare: query => ({bind: (...args) => () => {
+      const values = Object.fromEntries(args.map((x,i)=>["?"+(i+1),x]));
+      const statement = sql.prepare(query);
+      return query.includes("?1") ? statement.run(values) : statement.run(...args);
+    }}),
+    async batch(statements) {
+      sql.exec("BEGIN");
+      try { statements.forEach(run=>run()); sql.exec("COMMIT"); }
+      catch (error) { sql.exec("ROLLBACK"); throw error; }
     }
-    assert.equal(url,env.SUPABASE_URL+"/rest/v1/rpc/pom_scan");
-    const b=JSON.parse(opts.body);
-    assert.equal(b.failure,b.source_id===channels[0]?"http_429":null);
-    assert.equal(b.rows_in.length,b.failure?0:1);
-    return new Response(null,{status:204});
   };
+  return {db, get: query=>sql.prepare(query).get()};
+}
+
+test("baseline, replay, failures, state changes and atomic rollback",async t=>{
+  const {db,get}=fixture(t);
+  const rows=parseYar(feed);
+  const scan=(day,items,error)=>saveScan(db,"yar","2026-12-"+day+"T00:00:00Z",items,error);
+  await scan(10,[],"http_429");
+  await scan(11,rows);
+  await scan(12,rows);
+  assert.equal(get("select count(*) n from pom_evidence where baseline=1 and last_changed=first_seen").n,1);
+  await scan(13,[],"http_429");
+  await scan(12,rows);
+  assert.equal(get("select failures from pom_sources").failures,1);
+  const changed={...rows[0],state:"expired"};
+  await assert.rejects(scan(14,[changed,{...changed,code:"!"}]));
+  assert.equal(get("select state from pom_evidence").state,"active");
+  await scan(15,[changed,{...rows[0],code:"NEW1234"}]);
+  assert.equal(get("select failures from pom_sources").failures,0);
+  assert.equal(get("select code from pom_evidence where baseline=0").code,"NEW1234");
+  assert.equal(get("select state from pom_evidence where baseline=1").state,"expired");
+});
+
+test("disabled by default, no fallback to Guild War, optional YouTube and partial failure",async t=>{
+  const {db,get}=fixture(t);
+  let calls=0;
+  const mock=async url=>{
+    calls++;
+    if(url==="https://codes.yar.gg/api/codes") return Response.json(feed);
+    assert.equal(new URL(url).origin,"https://www.googleapis.com");
+    const ch="UC"+new URL(url).searchParams.get("playlistId").slice(2);
+    assert.ok(channels.includes(ch));
+    return ch===channels[0]?new Response(null,{status:429}):Response.json(playlist(ch,"Gift code: AB123abc"));
+  };
+  const env={REDEEM_DB:db};
   await runMonitor(env,mock);
-  assert.equal(calls.length,0);
-  await assert.rejects(runMonitor({...env,REDEEM_MODE:"shadow"},mock),new RegExp(channels[0]+"$"));
-  assert.equal(calls.length,12);
+  env.REDEEM_MODE="shadow";
+  await assert.rejects(runMonitor({...env,GUILD_WAR_DB:db},mock),/missing_dedicated/);
+  assert.equal(calls,0);
+  await runMonitor(env,mock);
+  assert.equal(calls,1);
+  await assert.rejects(runMonitor({...env,YOUTUBE_API_KEY:"pilot"},mock),new RegExp(channels[0]+"$"));
+  assert.equal(calls,7);
+  assert.equal(get("select count(*) n from pom_evidence").n,5);
+  assert.equal(get("select last_error from pom_sources where failures=1").last_error,"http_429");
 });

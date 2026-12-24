@@ -13,8 +13,7 @@ import {teamCollaborationApi} from "../guild-war-v2/team-collaboration-api.mjs";
 import {warScheduleApi} from "../guild-war-v2/war-schedule-api.mjs";
 export interface Env {
   REDEEM_MODE?: string;
-  SUPABASE_URL?: string;
-  SUPABASE_SECRET_KEY?: string;
+  REDEEM_DB?: D1Database;
   YOUTUBE_API_KEY?: string;
   GUILD_WAR_DB: D1Database;
   DISCORD_CLIENT_ID: string;
