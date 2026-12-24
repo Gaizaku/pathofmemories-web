@@ -1,3 +1,4 @@
+import { WeeklyActivities } from "./WeeklyActivities";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { whereWindsMeetGuides } from "./content/where-winds-meet-guides";
@@ -68,7 +69,6 @@ const copy = {
     activitySchedule: "ตารางกิจกรรม",
     schedulePageTitle: "ตารางกิจกรรม",
     schedulePageIntro: "รวมกิจกรรมของกิลด์ไว้ในที่เดียว",
-    scheduleComingSoon: "กำลังเตรียมตารางกิจกรรม",
     gvgPlanner: "GVG Planner",
   },
   en: {
@@ -126,7 +126,6 @@ const copy = {
     activitySchedule: "Activity Schedule",
     schedulePageTitle: "Activity Schedule",
     schedulePageIntro: "The guild's activities in one place.",
-    scheduleComingSoon: "The activity schedule is coming soon.",
     gvgPlanner: "GVG Planner",
   },
 } as const;
@@ -289,16 +288,7 @@ function ActivitySchedulePage({ language, onLanguageChange }: { language: Langua
   const t = copy[language];
   return (
     <Shell language={language} onLanguageChange={onLanguageChange}>
-      <section className="page-intro schedule-intro">
-        <a className="back-link" href="/">← Path of Memories</a>
-        <p className="eyebrow">WHERE WINDS MEET · GUILD ACTIVITIES</p>
-        <h1>{t.schedulePageTitle}</h1>
-        <p className="intro">{t.schedulePageIntro}</p>
-      </section>
-      <section className="schedule-placeholder" aria-live="polite">
-        <TopicIcon name="schedule" />
-        <strong>{t.scheduleComingSoon}</strong>
-      </section>
+      <WeeklyActivities language={language} title={t.schedulePageTitle} />
     </Shell>
   );
 }
