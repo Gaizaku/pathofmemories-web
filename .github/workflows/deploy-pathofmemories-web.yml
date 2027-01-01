@@ -29,6 +29,8 @@ jobs:
         run: npx wrangler d1 execute pathofmemories-guild-war --remote --file=guild-war-v2/012_discord_announcements.sql
       - name: Update organizer war schedule
         run: npx wrangler d1 execute pathofmemories-guild-war --remote --file=guild-war-v2/013_war_schedule.sql
+      - name: Prepare Discord gear guide storage
+        run: npx wrangler d1 execute pathofmemories-guild-war --remote --file=guild-war-v2/014_gear_guide.sql
       - run: npm run build
       - name: Deploy Worker and assets
         run: npx wrangler deploy

@@ -32,4 +32,5 @@ jobs:
       - run: node --test guild-war-v2/announcement-selection.test.mjs
       - run: node --test guild-war-v2/registration-schedule.test.mjs
       - run: node --test guild-war-v2/discord-announcement.test.mjs guild-war-v2/discord-announcement-sync.test.mjs
+      - run: node --test guild-war-v2/gear-guide.test.mjs
       - run: npx tsc -p tsconfig.app.json --noEmit

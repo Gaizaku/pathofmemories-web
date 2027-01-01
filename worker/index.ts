@@ -1,3 +1,4 @@
+import {gearGuideApi} from "../guild-war-v2/gear-guide.mjs";
 import {sendRegistrationReminder} from "../guild-war-v2/discord-announcement.mjs";
 import {discordInteractionApi} from "../guild-war-v2/discord-interactions.mjs";
 import {teamPublicationApi} from "../guild-war-v2/team-publication-api.mjs";
@@ -37,6 +38,9 @@ export default {
         302,
       );
     }
+
+    const guideResponse = await gearGuideApi(request, env);
+    if (guideResponse) return guideResponse;
 
     const discordInteractionResponse = await discordInteractionApi(request, env);
     if (discordInteractionResponse) return discordInteractionResponse;

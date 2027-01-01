@@ -1,3 +1,4 @@
+import { GearGuide } from "./GearGuide";
 import { WeeklyActivities } from "./WeeklyActivities";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
@@ -333,6 +334,7 @@ function GuildWarPage({ language, onLanguageChange }: { language: Language; onLa
           <span>04</span><strong>{t.warSchedule}</strong><small>{t.warScheduleHint} <ExternalMark /></small>
         </a>}
       </section>
+      {organizer && <a className="back-link" href="/games/where-winds-meet/gear-guide">⚔️ {language === "th" ? "จัดการคู่มือ Where Gears Meet" : "Edit Where Gears Meet guide"}</a>}
       <p className="manager-note">✦ {t.managerNote}</p>
     </Shell>
   );
@@ -522,6 +524,7 @@ export default function App() {
   if (path === "/games") return <GamesPage language={language} onLanguageChange={setLanguage} />;
   if (path === "/discord") return <DiscordPage language={language} onLanguageChange={setLanguage} />;
   if (path === "/games/where-winds-meet") return <WhereWindsMeetPage language={language} onLanguageChange={setLanguage} />;
+  if (path === "/games/where-winds-meet/gear-guide") return <Shell language={language} onLanguageChange={setLanguage}><GearGuide /></Shell>;
   if (path === "/games/where-winds-meet/schedule") return <ActivitySchedulePage language={language} onLanguageChange={setLanguage} />;
   if (path === "/games/where-winds-meet/guides") return <GuidesPage language={language} onLanguageChange={setLanguage} />;
   if (path.startsWith("/games/where-winds-meet/guides/")) return <GuideDetailPage slug={path.split("/").filter(Boolean).pop() || ""} language={language} onLanguageChange={setLanguage} />;
